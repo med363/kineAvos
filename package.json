@@ -1,0 +1,11 @@
+{
+  "name": "kineavos",
+  "private": true,
+  "workspaces": ["Client", "API"],
+  "scripts": {
+    "mobile": "npm --workspace Client start",
+    "web": "npm --workspace Client run web",
+    "api": "npm --workspace API run start:dev",
+    "api:build": "npm --workspace API run build"
+  }
+}

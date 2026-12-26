@@ -1,0 +1,8 @@
+node_modules/
+.npm-cache/
+API/dist/
+API/kineavos.sqlite*
+Client/dist/
+Client/.expo/
+.expo/
+.env

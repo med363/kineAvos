@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "KineAvos",
+    "slug": "kineavos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#f5f7f5"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.kineavos.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#f5f7f5"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autoriser KineAvos à utiliser votre caméra pour scanner le QR code du kiné.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Autoriser KineAvos à utiliser votre position pour placer le cabinet sur la carte.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "./plugins/withCleartextTraffic"
+      ]
+    ]
+  }
+}
