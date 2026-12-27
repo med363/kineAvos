@@ -60,8 +60,8 @@ jobs:
       - create-pull-request
     runs-on: ubuntu-latest
     env:
-      VPS_IP: ${{ vars.VPS_IP }}
-      VPS_USERNAME: ${{ vars.VPS_USERNAME }}
+      VPS_IP: ${{ vars.VPS_IP || secrets.VPS_IP }}
+      VPS_USERNAME: ${{ vars.VPS_USERNAME || secrets.VPS_USERNAME }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -71,10 +71,22 @@ jobs:
           VPS_SSH: ${{ secrets.VPS_SSH }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          test -n "$VPS_IP"
-          test -n "$VPS_USERNAME"
-          test -n "$VPS_SSH"
-          test -n "$VPS_KNOWN_HOSTS"
+          if [ -z "$VPS_IP" ]; then
+            echo "::error::VPS_IP is empty. Add VPS_IP under repository Variables or Secrets, then rerun this workflow."
+            exit 1
+          fi
+          if [ -z "$VPS_USERNAME" ]; then
+            echo "::error::VPS_USERNAME is empty. Add VPS_USERNAME under repository Variables or Secrets, then rerun this workflow."
+            exit 1
+          fi
+          if [ -z "$VPS_SSH" ]; then
+            echo "::error::VPS_SSH is empty. Add the private key as a repository Secret."
+            exit 1
+          fi
+          if [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "::error::VPS_KNOWN_HOSTS is empty. Add the verified VPS host key as a repository Secret."
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH" > "$RUNNER_TEMP/kineavos_vps_key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/kineavos_known_hosts"
