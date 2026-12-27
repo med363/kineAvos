@@ -8,31 +8,47 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   build-api:
-    name: Build NestJS API
+    name: Build and push API image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Use Node.js 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
+      - name: Set image name (must be lowercase)
+        id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-      - name: Install API dependencies and build
-        working-directory: API
-        run: |
-          npm install --workspaces=false --no-audit --no-fund
-          npm run build
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: API
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   create-pull-request:
     name: Open or reuse PR to main
     needs: build-api
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -52,11 +68,9 @@ jobs:
             echo "No new commits compared to main, no PR needed."
             exit 0
           fi
-          gh pr create \
-            --base main \
-            --head "$BRANCH_NAME" \
+          gh pr create --base main --head "$BRANCH_NAME" \
             --title "API deployment: $BRANCH_NAME → main" \
-            --body "Automated pull request created after a push to $BRANCH_NAME. The API build passed; the VPS deployment runs from this branch."
+            --body "Automated pull request created after a push to $BRANCH_NAME."
 
   deploy-api:
     name: Deploy API, PostgreSQL and Nginx
@@ -64,12 +78,16 @@ jobs:
       - build-api
       - create-pull-request
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     concurrency:
       group: vps-deploy
       cancel-in-progress: false
     env:
       VPS_IP: ${{ vars.VPS_IP || secrets.VPS_IP }}
       VPS_USERNAME: ${{ vars.VPS_USERNAME || secrets.VPS_USERNAME }}
+      IMAGE: ${{ needs.build-api.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -81,17 +99,17 @@ jobs:
         run: |
           for name in VPS_IP VPS_USERNAME VPS_SSH VPS_KNOWN_HOSTS; do
             if [ -z "${!name}" ]; then
-              echo "::error::$name is empty. Add it under Settings > Secrets and variables > Actions."
+              echo "::error::$name is empty."
               exit 1
             fi
           done
-          printf '%s\n' "$VPS_SSH" | tr -d '\r' > "$RUNNER_TEMP/kineavos_vps_key"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$RUNNER_TEMP/kineavos_known_hosts"
-          chmod 600 "$RUNNER_TEMP/kineavos_vps_key" "$RUNNER_TEMP/kineavos_known_hosts"
+          printf '%s\n' "$VPS_SSH" | tr -d '\r' > "$RUNNER_TEMP/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$RUNNER_TEMP/known_hosts"
+          chmod 600 "$RUNNER_TEMP/key" "$RUNNER_TEMP/known_hosts"
+          echo "SSH_CMD=ssh -i $RUNNER_TEMP/key -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
 
-      - name: Copy API project to VPS
+      - name: Copy API config to VPS
         run: |
-          SSH_CMD="ssh -i $RUNNER_TEMP/kineavos_vps_key -o UserKnownHostsFile=$RUNNER_TEMP/kineavos_known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
           $SSH_CMD "$VPS_USERNAME@$VPS_IP" "mkdir -p /home/$VPS_USERNAME/kineAvos"
           rsync -az --delete \
             --exclude='.env' \
@@ -101,11 +119,18 @@ jobs:
             -e "$SSH_CMD" \
             API/ "$VPS_USERNAME@$VPS_IP:/home/$VPS_USERNAME/kineAvos/"
 
-      - name: Rebuild and restart API services
+      - name: Pull image and restart services
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ssh -i "$RUNNER_TEMP/kineavos_vps_key" \
-            -o UserKnownHostsFile="$RUNNER_TEMP/kineavos_known_hosts" \
-            -o StrictHostKeyChecking=yes \
-            -o BatchMode=yes \
-            "$VPS_USERNAME@$VPS_IP" \
-            "cd /home/$VPS_USERNAME/kineAvos && docker compose up -d --build && docker compose ps"
+          echo "$GH_TOKEN" | $SSH_CMD "$VPS_USERNAME@$VPS_IP" "docker login ghcr.io -u $GITHUB_ACTOR --password-stdin"
+          $SSH_CMD "$VPS_USERNAME@$VPS_IP" "set -e
+            trap 'docker logout ghcr.io' EXIT
+            cd /home/$VPS_USERNAME/kineAvos
+            docker pull $IMAGE
+            docker tag $IMAGE kineavos-api:latest
+            docker rmi $IMAGE
+            docker compose up -d --no-build --wait
+            docker compose restart nginx
+            docker image prune -f
+            docker compose ps"
