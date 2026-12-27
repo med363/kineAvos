@@ -34,6 +34,9 @@ jobs:
     needs: build-api
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Create pull request when missing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,19 +59,24 @@ jobs:
       - build-api
       - create-pull-request
     runs-on: ubuntu-latest
+    env:
+      VPS_IP: ${{ vars.VPS_IP }}
+      VPS_USERNAME: ${{ vars.VPS_USERNAME }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Configure SSH
         env:
-          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH: ${{ secrets.VPS_SSH }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          test -n "$VPS_SSH_PRIVATE_KEY"
+          test -n "$VPS_IP"
+          test -n "$VPS_USERNAME"
+          test -n "$VPS_SSH"
           test -n "$VPS_KNOWN_HOSTS"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/kineavos_vps_key"
+          printf '%s\n' "$VPS_SSH" > "$RUNNER_TEMP/kineavos_vps_key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/kineavos_known_hosts"
           chmod 600 "$RUNNER_TEMP/kineavos_vps_key" "$RUNNER_TEMP/kineavos_known_hosts"
 
@@ -77,19 +85,19 @@ jobs:
           ssh -i "$RUNNER_TEMP/kineavos_vps_key" \
             -o UserKnownHostsFile="$RUNNER_TEMP/kineavos_known_hosts" \
             -o StrictHostKeyChecking=yes \
-            amine@143.22.55.2 'mkdir -p /home/amine/kineAvos'
+            "$VPS_USERNAME@$VPS_IP" "mkdir -p /home/$VPS_USERNAME/kineAvos"
           rsync -az --delete \
             --exclude='.env' \
             --exclude='node_modules/' \
             --exclude='dist/' \
             --exclude='kineavos.sqlite*' \
             -e "ssh -i $RUNNER_TEMP/kineavos_vps_key -o UserKnownHostsFile=$RUNNER_TEMP/kineavos_known_hosts -o StrictHostKeyChecking=yes" \
-            API/ amine@143.22.55.2:/home/amine/kineAvos/
+            API/ "$VPS_USERNAME@$VPS_IP:/home/$VPS_USERNAME/kineAvos/"
 
       - name: Rebuild and restart API services
         run: |
           ssh -i "$RUNNER_TEMP/kineavos_vps_key" \
             -o UserKnownHostsFile="$RUNNER_TEMP/kineavos_known_hosts" \
             -o StrictHostKeyChecking=yes \
-            amine@143.22.55.2 \
-            'cd /home/amine/kineAvos && docker compose up -d --build && docker compose ps'
+            "$VPS_USERNAME@$VPS_IP" \
+            "cd /home/$VPS_USERNAME/kineAvos && docker compose up -d --build && docker compose ps"

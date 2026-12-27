@@ -62,7 +62,7 @@ Connecte-toi à Expo si demandé. À la fin, ouvre le lien fourni par EAS sur le
 
 Le workflow `.github/workflows/api-vps-deploy.yml` se déclenche sur chaque push vers `mohamedamine` ou `mohamedali`. Il construit l’API, ouvre une PR vers `main` si aucune PR ouverte n’existe déjà pour la branche, puis synchronise `API/` vers `/home/amine/kineAvos` et exécute `docker compose up -d --build`. Le `.env` et le volume PostgreSQL du VPS sont conservés. Le déploiement se fait dès le push, avant la fusion de la PR.
 
-Dans les secrets GitHub du dépôt, ajouter `VPS_SSH_PRIVATE_KEY` (clé privée dont la clé publique est autorisée pour `amine`) et `VPS_KNOWN_HOSTS` (clé d’hôte SSH vérifiée du VPS). Le VPS doit déjà avoir Docker Compose, `/home/amine/kineAvos/.env`, et l’utilisateur `amine` doit pouvoir exécuter Docker sans saisie interactive. Autoriser les workflows à créer des pull requests dans les paramètres GitHub Actions du dépôt.
+Dans les variables GitHub du dépôt, définir `VPS_IP` et `VPS_USERNAME`. Dans les secrets GitHub, ajouter `VPS_SSH` (clé privée dont la clé publique est autorisée pour cet utilisateur) et `VPS_KNOWN_HOSTS` (clé d’hôte SSH vérifiée du VPS). Le VPS doit déjà avoir Docker Compose, `/home/<VPS_USERNAME>/kineAvos/.env`, et cet utilisateur doit pouvoir exécuter Docker sans saisie interactive. Autoriser les workflows à créer des pull requests dans les paramètres GitHub Actions du dépôt.
 
 ## Données et sécurité
 
