@@ -3,7 +3,7 @@
 Le dépôt contient `API/` (NestJS, PostgreSQL et Nginx pour le reverse proxy) et `Client/` (Expo React Native, compilé en APK pour Android).
 ## Construire et installer l’APK
 
-Le profil `preview` est déjà réglé pour créer un APK qui appelle `http://143.22.55.2/api`. Depuis Git Bash sur le PC :
+Le profil `preview` est déjà réglé pour créer un APK qui `. Depuis Git Bash sur le PC :
 
 ```sh
 cd ~/Desktop/kineAvos
