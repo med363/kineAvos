@@ -1,0 +1,95 @@
+name: API CI and VPS deploy
+
+on:
+  push:
+    branches:
+      - mohamedamine
+      - mohamedali
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  build-api:
+    name: Build NestJS API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install API dependencies and build
+        working-directory: API
+        run: |
+          npm install --workspaces=false --no-audit --no-fund
+          npm run build
+
+  create-pull-request:
+    name: Open or reuse PR to main
+    needs: build-api
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create pull request when missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          number="$(gh pr list --base main --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            echo "Open PR already exists: #$number"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH_NAME" \
+              --title "API deployment: $BRANCH_NAME → main" \
+              --body "Automated pull request created after a push to $BRANCH_NAME. The API build passed; the VPS deployment runs from this branch."
+          fi
+
+  deploy-api:
+    name: Deploy API, PostgreSQL and Nginx
+    needs:
+      - build-api
+      - create-pull-request
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          test -n "$VPS_SSH_PRIVATE_KEY"
+          test -n "$VPS_KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/kineavos_vps_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/kineavos_known_hosts"
+          chmod 600 "$RUNNER_TEMP/kineavos_vps_key" "$RUNNER_TEMP/kineavos_known_hosts"
+
+      - name: Copy API project to VPS
+        run: |
+          ssh -i "$RUNNER_TEMP/kineavos_vps_key" \
+            -o UserKnownHostsFile="$RUNNER_TEMP/kineavos_known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            amine@143.22.55.2 'mkdir -p /home/amine/kineAvos'
+          rsync -az --delete \
+            --exclude='.env' \
+            --exclude='node_modules/' \
+            --exclude='dist/' \
+            --exclude='kineavos.sqlite*' \
+            -e "ssh -i $RUNNER_TEMP/kineavos_vps_key -o UserKnownHostsFile=$RUNNER_TEMP/kineavos_known_hosts -o StrictHostKeyChecking=yes" \
+            API/ amine@143.22.55.2:/home/amine/kineAvos/
+
+      - name: Rebuild and restart API services
+        run: |
+          ssh -i "$RUNNER_TEMP/kineavos_vps_key" \
+            -o UserKnownHostsFile="$RUNNER_TEMP/kineavos_known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            amine@143.22.55.2 \
+            'cd /home/amine/kineAvos && docker compose up -d --build && docker compose ps'
