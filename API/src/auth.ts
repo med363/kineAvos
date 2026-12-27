@@ -5,7 +5,9 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { User, Role } from './user.entity';
-/*//*//*//*/
+/*//*//*//**
+ * 
+ */
 class RegisterDto {
   @IsString() @MinLength(1) firstName: string;
   @IsString() @MinLength(1) lastName: string;
