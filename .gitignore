@@ -4,5 +4,6 @@ API/dist/
 API/kineavos.sqlite*
 Client/dist/
 Client/.expo/
+Client/.env.local
 .expo/
 .env

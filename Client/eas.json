@@ -2,9 +2,11 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://51.77.92.203/api"
       }
     }
   }

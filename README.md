@@ -3,13 +3,11 @@
 Le dépôt contient `API/` (NestJS, PostgreSQL et Nginx pour le reverse proxy) et `Client/` (Expo React Native, compilé en APK pour Android).
 ## Construire et installer l’APK
 
-Le profil `preview` crée un APK installable. Configure d’abord l’URL publique de l’API dans l’environnement Expo `preview`, en remplaçant `<VPS_IP>` par la valeur actuelle de la variable GitHub `VPS_IP` :
+Le profil `preview` crée un APK installable et utilise l’URL inscrite dans `Client/eas.json`. Pour mettre à jour l’IP du VPS, modifie `EXPO_PUBLIC_API_URL` dans ce fichier, puis reconstruis l’APK :
 
 ```sh
 cd ~/Desktop/kineAvos/Client
 npx eas-cli login
-npx eas-cli env:set --name EXPO_PUBLIC_API_URL --value "http://<VPS_IP>/api" --environment preview --visibility plaintext
-npx eas-cli env:list --environment preview
 npx eas-cli build --platform android --profile preview
 ```
 
