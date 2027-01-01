@@ -5,7 +5,7 @@ export class Appointment {
   @Column() kineId: string;
   @Column() patientId: string;
   @Column() startsAt: string;
-  @Column({ nullable: true }) availabilityId: string;
+  @Column({ unique: true, nullable: true }) availabilityId: string | null;
   @Column({ default: 45 }) durationMinutes: number;
   @Column({ default: 'pending' }) status: string;
   @Column({ nullable: true }) note: string;
